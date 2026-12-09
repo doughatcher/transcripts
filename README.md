@@ -73,6 +73,16 @@ python3 site/build.py --serve   # the site, on :8000
 
 The `.xcodeproj` is generated — `project.yml` is the source of truth.
 
+### iPhone Duo viewports
+
+Run the iOS target on iPhone Duo in Device Hub. Open a transcript on the closed
+display (466 × 678 pt), then unfold into the wide inner display (951 × 669 pt).
+The library and selected transcript should appear together, with the system
+indicators across the top. Use the sidebar button for a full-width reader.
+Rotate the inner display (669 × 951 pt), partially fold it, and close it
+again. The same transcript should stay selected. During a recording, Stop is
+available from the recorder toolbar when the library is hidden.
+
 ## Releasing
 
 ```bash

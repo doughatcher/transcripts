@@ -11,7 +11,7 @@ struct TranscriptsApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            rootView
                 .environmentObject(model)
                 // Audio shared or opened from another app — a call recording
                 // exported from Notes, a Voice Memo, a file from Files.
@@ -19,5 +19,18 @@ struct TranscriptsApp: App {
                     Task { await model.importAudio(from: url) }
                 }
         }
+    }
+
+    @ViewBuilder
+    private var rootView: some View {
+        #if compiler(>=6.4)
+        if #available(iOS 27.1, *), UIDevice.current.userInterfaceIdiom == .phone {
+            ContentView().toolbarVerticalBehavior(.disabled)
+        } else {
+            ContentView()
+        }
+        #else
+        ContentView()
+        #endif
     }
 }
