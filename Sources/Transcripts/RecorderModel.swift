@@ -577,7 +577,7 @@ final class RecorderModel: ObservableObject {
         }
     }
 
-    private func stop() {
+    func stop() {
         guard let id = currentID, let began = startedAt, let url = currentURL else { return }
         let duration = Date().timeIntervalSince(began)
 

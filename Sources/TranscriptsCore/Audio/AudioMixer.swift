@@ -103,10 +103,41 @@ public enum AudioMixer {
     /// Returns the mixed output URL, or nil on failure.
     public static func mix(_ inputs: [URL], into output: URL,
                            log: @Sendable (String) -> Void = { _ in }) async -> URL? {
+        await mix(inputs.map { Placement(url: $0, at: 0) }, into: output, log: log)
+    }
+
+    #if os(macOS)
+    /// Mix a call on its capture timeline, removing matched loudspeaker pickup
+    /// from a temporary playback copy of the mic. Keep the original call sides.
+    public static func mixCall(microphone: URL, system: URL, systemOffset: TimeInterval,
+                               into output: URL, log: @Sendable (String) -> Void = { _ in }) async -> URL? {
+        let cleaned = FileManager.default.temporaryDirectory.appendingPathComponent("mic-\(UUID()).caf")
+        defer { try? FileManager.default.removeItem(at: cleaned) }
+        var mic = microphone
+        do {
+            let changed = try autoreleasepool {
+                try CallEchoReduction.clean(microphone: microphone, system: system,
+                                            systemOffset: systemOffset, into: cleaned)
+            }
+            if changed {
+                mic = cleaned
+            }
+        } catch {
+            if Task.isCancelled { return nil }
+            log("mixer: could not reduce speaker pickup; using original tracks: \(error)")
+        }
+        return await mix([Placement(url: mic, at: max(0, -systemOffset)),
+                          Placement(url: system, at: max(0, systemOffset))], into: output, log: log)
+    }
+    #endif
+
+    private static func mix(_ inputs: [Placement], into output: URL,
+                            log: @Sendable (String) -> Void) async -> URL? {
         let composition = AVMutableComposition()
         var added = 0
 
-        for url in inputs {
+        for input in inputs {
+            let url = input.url
             let asset = AVURLAsset(url: url)
             guard
                 let sourceTrack = try? await asset.loadTracks(withMediaType: .audio).first,
@@ -117,7 +148,7 @@ public enum AudioMixer {
             else { continue }
             let range = CMTimeRange(start: .zero, duration: duration)
             do {
-                try compTrack.insertTimeRange(range, of: sourceTrack, at: .zero)
+                try compTrack.insertTimeRange(range, of: sourceTrack, at: CMTime(seconds: input.at, preferredTimescale: 48_000))
                 added += 1
             } catch {
                 log("mixer: failed to add track from \(url.lastPathComponent): \(error)")

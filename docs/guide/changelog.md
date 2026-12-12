@@ -1,8 +1,14 @@
 # Changelog
 
-## Unreleased
+## 1.1.3
+
+**iPhone**
+
+- The recordings library adapts to the Duo’s unfolded screen and returns to a compact layout when folded.
 
 **Mac**
+
+- Call recordings reduce the delayed copy of the other person's voice that the microphone picks up when you use speakers.
 
 - Moving between the two Mac editions is now the app's own job: Settings ▸
   Sorting ▸ "Import from another copy of Transcripts…" brings the recordings

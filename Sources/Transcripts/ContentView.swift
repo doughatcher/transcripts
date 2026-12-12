@@ -303,6 +303,7 @@ struct ContentView: View {
                 }
             }
         }
+        .navigationSplitViewStyle(.balanced)
         .refreshable { model.refreshLibrary() }
         .onAppear(perform: openingSelection)
         .task {
@@ -1189,8 +1190,7 @@ private struct PermissionsPane: View {
     @State private var asking = false
 
     var body: some View {
-        VStack(spacing: 20) {
-            Spacer(minLength: 0)
+        OnboardingContent(maxWidth: 520) {
             Image(systemName: "waveform.badge.mic")
                 .font(.system(size: 52))
                 .foregroundStyle(.tint)
@@ -1238,11 +1238,26 @@ private struct PermissionsPane: View {
             .controlSize(.large)
             .disabled(asking)
 
-            Spacer(minLength: 0)
         }
-        .padding(24)
-        .frame(maxWidth: 520)
         .navigationTitle("Permissions")
+    }
+}
+
+/// Center a short setup step and let a taller one scroll as the viewport resizes.
+private struct OnboardingContent<Content: View>: View {
+    let maxWidth: CGFloat
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        GeometryReader { viewport in
+            ScrollView {
+                VStack(spacing: 20) { content }
+                    .frame(maxWidth: maxWidth)
+                    .padding(24)
+                    .frame(maxWidth: .infinity, minHeight: viewport.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
     }
 }
 
@@ -1281,8 +1296,7 @@ private struct SetupPane: View {
     @Binding var managed: Bool
 
     var body: some View {
-        VStack(spacing: 20) {
-            Spacer(minLength: 0)
+        OnboardingContent(maxWidth: 460) {
             Image(systemName: "folder.badge.gearshape")
                 .font(.system(size: 52))
                 .foregroundStyle(.tint)
@@ -1314,11 +1328,7 @@ private struct SetupPane: View {
                 Label(problem, systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote).foregroundStyle(.orange)
             }
-            Spacer(minLength: 0)
         }
-        .frame(maxWidth: 460)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(24)
         .navigationTitle("Set up")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -1365,9 +1375,7 @@ private struct RecorderPane: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            // While recording the transport lives in the sidebar pill, so the
-            // pane is nothing but the text. Idle, the big button is still the
-            // obvious thing to press.
+            // The toolbar keeps Stop reachable when the library collapses.
             if !model.isRecording {
                 Spacer(minLength: 0)
                 RecordButton(isRecording: false, level: 0) { model.toggle() }
@@ -1414,6 +1422,14 @@ private struct RecorderPane: View {
         .padding(.vertical, 12)
         .navigationTitle("New Recording")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if model.isRecording {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Stop recording", systemImage: "stop.circle.fill", action: model.stop)
+                        .tint(.red)
+                }
+            }
+        }
     }
 }
 

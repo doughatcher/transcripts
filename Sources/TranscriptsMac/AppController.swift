@@ -598,16 +598,17 @@ final class AppController: ObservableObject {
                     await self.stitchCarriedFragments(into: &recording, recordID: recordID)
                 }
 
-                if let sysURL, let micURL = recording.micAudioURL {
+                if let system = recording.systemAudioURL, let micURL = recording.micAudioURL {
                     let mixed = micURL.deletingLastPathComponent().appendingPathComponent("call-mixed.m4a")
+                    let offset = recording.systemAudioStartOffset ?? 0
                     rec.diagnostics?.event("archive-mix", [
-                        "micPath": micURL.path, "systemPath": (recording.systemAudioURL ?? sysURL).path,
-                        "outputPath": mixed.path, "micPlacementSeconds": 0, "systemPlacementSeconds": 0,
-                        "transcriptionSystemOffsetSeconds": recording.systemAudioStartOffset ?? 0,
-                        "assembledFragments": hadFragments,
+                        "micPath": micURL.path, "systemPath": system.path, "outputPath": mixed.path,
+                        "micPlacementSeconds": max(0, -offset), "systemPlacementSeconds": max(0, offset),
+                        "transcriptionSystemOffsetSeconds": offset, "assembledFragments": hadFragments,
                     ])
-                    if let mixedURL = await AudioMixer.mix([micURL, recording.systemAudioURL ?? sysURL],
-                                                           into: mixed, log: { Log.write($0) }) {
+                    if let mixedURL = await AudioMixer.mixCall(microphone: micURL, system: system,
+                                                               systemOffset: offset, into: mixed,
+                                                               log: { Log.write($0) }) {
                         recording.audioURL = mixedURL
                         self.updateRecord(recordID) { $0.audioPath = mixedURL.path }
                         Log.write("call: mixed your mic + the other participants for transcription")
@@ -696,9 +697,12 @@ final class AppController: ObservableObject {
                                                   into: dir.appendingPathComponent("meeting-system.m4a"),
                                                   log: { Log.write($0) }) {
             recording.systemAudioURL = sysURL
+            recording.systemAudioStartOffset = 0 // Baked into the assembled timeline.
+        } else if recording.systemAudioURL != nil {
+            // The final system fragment is still usable alongside the stitched mic.
+            recording.systemAudioStartOffset = recording.startedAt.timeIntervalSince(base)
+                + (recording.systemAudioStartOffset ?? 0)
         }
-        // The offsets are baked into the assembled system timeline now.
-        recording.systemAudioStartOffset = 0
         // The meeting began when its first fragment did — that drives the note's
         // filename stamp and frontmatter.
         recording.startedAt = base
